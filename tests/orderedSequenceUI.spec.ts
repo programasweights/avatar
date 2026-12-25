@@ -54,6 +54,26 @@ async function setup(page: Page) {
   };
 }
 
+test("the Demos link plays the requested motion without a click", async ({ page }) => {
+  const text = "walk in while waving, then take a bow";
+  const requests: string[] = [];
+  await page.route(/\/api\/(?:v1\/avatar\/)?direct$/, (route) => {
+    requests.push(route.request().postDataJSON().instruction);
+    return route.fulfill({
+      json: { output: "action walk_wave 1\naction bow 1" },
+    });
+  });
+  await page.goto(`/avatar?dbg=1&quality=low&do=${encodeURIComponent(text)}`);
+  await expect(page.locator(".motion-caption p")).toHaveText(text);
+  expect(await state(page)).toMatchObject({
+    program: { title: "Walk and wave → Bow" },
+    focus: "body",
+    playing: true,
+    loop: false,
+  });
+  expect(requests).toEqual([text]);
+});
+
 test("an ordered direction creates a finite episode with phase captions and updates cue timing after edits", async ({ page }) => {
   const direct = await setup(page);
   await direct("Pause head.");

@@ -167,10 +167,14 @@ export default function App() {
   const [time, setTime] = useState(0),
     [playing, setPlaying] = useState(true),
     [loop, setLoop] = useState(startsWithGangnam);
-  const [instruction, setInstruction] = useState(""),
+  const [instruction, setInstruction] = useState(() => {
+    const text = new URLSearchParams(window.location.search).get("do")?.trim() ?? "";
+    return text.length <= 400 ? text : "";
+  }),
     [caption, setCaption] = useState(startsWithGangnam ? "Dance Gangnam Style." : initialSequence.cues[0].instruction);
   const [origin, setOrigin] = useState(startsWithGangnam ? "Example · Gangnam Style" : "Example · Hand sequence"),
     [raw, setRaw] = useState("");
+  const pendingDirection = useRef(instruction);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [ready, setReady] = useState(false);
@@ -308,6 +312,7 @@ export default function App() {
     }
   }, []);
   const cancelInference = () => {
+    pendingDirection.current = "";
     abort.current?.abort();
     abort.current = null;
     setBusy(false);
@@ -866,6 +871,15 @@ export default function App() {
       }
     }
   }
+  useEffect(() => {
+    if (!pendingDirection.current) return;
+    if (instruction !== pendingDirection.current) {
+      pendingDirection.current = "";
+    } else if (ready) {
+      void direct();
+    }
+  }, [ready, instruction]);
+
   function study(style: DanceStyle) {
     cancelInference();
     const next = createDance(style, style === "robot" ? "robot" : "natural", style === "gangnam" ? 132 : program.bpm);
